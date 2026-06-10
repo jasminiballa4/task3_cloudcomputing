@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CloudSite — Static Website Hosting on AWS S3</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface2: #21262d;
+    --border: #30363d;
+    --accent: #f78166;
+    --accent2: #79c0ff;
+    --accent3: #56d364;
+    --accent4: #d2a8ff;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --orange: #f0883e;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Outfit',sans-serif; background:var(--bg); color:var(--text); }
+  
+  /* NAV */
+  nav {
+    position:sticky; top:0; z-index:100;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:0 48px; height:62px;
+    background:rgba(13,17,23,0.85); backdrop-filter:blur(20px);
+    border-bottom:1px solid var(--border);
+  }
+  .nav-logo { display:flex; align-items:center; gap:10px; font-size:18px; font-weight:800; }
+  .aws-badge {
+    background:#ff9900; color:#000; font-size:11px; font-weight:800;
+    padding:3px 8px; border-radius:4px; letter-spacing:0.5px;
+  }
+  .nav-links { display:flex; gap:6px; }
+  .nav-link {
+    padding:7px 16px; border-radius:8px; font-size:14px; font-weight:600;
+    cursor:pointer; color:var(--muted); border:none; background:transparent;
+    transition:all 0.2s; font-family:'Outfit',sans-serif;
+  }
+  .nav-link:hover { color:var(--text); background:var(--surface2); }
+  .nav-link.active { color:var(--text); background:var(--surface); }
+  .nav-cta {
+    background:var(--accent); color:#fff; border:none;
+    padding:8px 20px; border-radius:8px; font-size:14px; font-weight:700;
+    cursor:pointer; font-family:'Outfit',sans-serif; transition:all 0.2s;
+  }
+  .nav-cta:hover { filter:brightness(1.1); }
+
+  /* SECTIONS */
+  section { display:none; }
+  section.active { display:block; animation:fadeUp 0.4s ease; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+  /* ==================== HERO ==================== */
+  .hero {
+    padding:80px 48px 60px;
+    position:relative; overflow:hidden;
+    min-height:92vh; display:flex; flex-direction:column; justify-content:center;
+  }
+  .hero-bg {
+    position:absolute; inset:0; z-index:0;
+    background: radial-gradient(ellipse at 70% 30%, rgba(247,129,102,0.12) 0%, transparent 60%),
+                radial-gradient(ellipse at 20% 80%, rgba(121,192,255,0.1) 0%, transparent 60%);
+  }
+  .hero-content { position:relative; z-index:1; max-width:680px; }
+  .hero-tag {
+    display:inline-flex; align-items:center; gap:8px;
+    background:rgba(247,129,102,0.1); border:1px solid rgba(247,129,102,0.3);
+    padding:6px 14px; border-radius:20px; font-size:12px; font-weight:700;
+    color:var(--accent); margin-bottom:24px; letter-spacing:0.5px;
+  }
+  .hero h1 {
+    font-size:62px; font-weight:900; line-height:1.05;
+    letter-spacing:-2px; margin-bottom:20px;
+  }
+  .hero h1 span { color:var(--accent); }
+  .hero p { font-size:18px; color:var(--muted); line-height:1.7; margin-bottom:36px; max-width:540px; }
+  .hero-btns { display:flex; gap:16px; flex-wrap:wrap; margin-bottom:60px; }
+  .btn-hero-primary {
+    background:var(--accent); color:#fff; border:none;
+    padding:14px 32px; border-radius:10px; font-size:15px; font-weight:700;
+    cursor:pointer; transition:all 0.2s; font-family:'Outfit',sans-serif;
+    display:flex; align-items:center; gap:8px;
+  }
+  .btn-hero-primary:hover { filter:brightness(1.1); transform:translateY(-2px); box-shadow:0 8px 24px rgba(247,129,102,0.35); }
+  .btn-hero-secondary {
+    background:transparent; color:var(--text); border:1px solid var(--border);
+    padding:14px 32px; border-radius:10px; font-size:15px; font-weight:700;
+    cursor:pointer; transition:all 0.2s; font-family:'Outfit',sans-serif;
+  }
+  .btn-hero-secondary:hover { border-color:var(--accent2); color:var(--accent2); }
+
+  /* STATS ROW */
+  .hero-stats { display:flex; gap:40px; }
+  .h-stat { }
+  .h-stat-val { font-size:32px; font-weight:900; letter-spacing:-1px; }
+  .h-stat-label { font-size:13px; color:var(--muted); margin-top:2px; }
+
+  /* ARCHITECTURE DIAGRAM */
+  .arch-area {
+    position:absolute; right:48px; top:50%; transform:translateY(-50%);
+    width:440px; z-index:1;
+  }
+  .arch-box {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:16px; padding:0;
+    overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,0.4);
+  }
+  .arch-titlebar {
+    display:flex; align-items:center; gap:6px;
+    padding:12px 16px; background:var(--surface2); border-bottom:1px solid var(--border);
+  }
+  .win-dot { width:12px; height:12px; border-radius:50%; }
+  .arch-title { font-size:12px; color:var(--muted); margin-left:6px; font-family:'Fira Code',monospace; }
+  .arch-body { padding:24px; }
+  .arch-flow { display:flex; flex-direction:column; gap:8px; }
+  .arch-step {
+    display:flex; align-items:center; gap:12px;
+    padding:12px 14px; border-radius:10px;
+    background:var(--surface2); border:1px solid var(--border);
+  }
+  .arch-icon { font-size:22px; }
+  .arch-info { flex:1; }
+  .arch-name { font-size:13px; font-weight:700; }
+  .arch-desc { font-size:11px; color:var(--muted); font-family:'Fira Code',monospace; }
+  .arch-badge {
+    font-size:10px; font-weight:700; padding:3px 8px; border-radius:4px;
+  }
+  .ab-green { background:rgba(86,211,100,0.15); color:var(--accent3); }
+  .ab-blue { background:rgba(121,192,255,0.15); color:var(--accent2); }
+  .ab-orange { background:rgba(240,136,62,0.15); color:var(--orange); }
+  .arch-arrow { text-align:center; font-size:14px; color:var(--muted); }
+
+  /* ==================== FEATURES ==================== */
+  .page-section { padding:64px 48px; }
+  .section-header { text-align:center; margin-bottom:56px; }
+  .section-label { font-size:12px; font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:2px; margin-bottom:12px; }
+  .section-title { font-size:40px; font-weight:900; letter-spacing:-1px; margin-bottom:14px; }
+  .section-sub { font-size:16px; color:var(--muted); max-width:500px; margin:0 auto; }
+  
+  .features-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; }
+  .feat-card {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:16px; padding:28px;
+    transition:all 0.25s; position:relative; overflow:hidden;
+  }
+  .feat-card::before {
+    content:''; position:absolute;
+    top:0; left:0; right:0; height:2px;
+  }
+  .feat-card:nth-child(1)::before { background:linear-gradient(90deg,var(--accent),transparent); }
+  .feat-card:nth-child(2)::before { background:linear-gradient(90deg,var(--accent2),transparent); }
+  .feat-card:nth-child(3)::before { background:linear-gradient(90deg,var(--accent3),transparent); }
+  .feat-card:nth-child(4)::before { background:linear-gradient(90deg,var(--accent4),transparent); }
+  .feat-card:nth-child(5)::before { background:linear-gradient(90deg,var(--orange),transparent); }
+  .feat-card:nth-child(6)::before { background:linear-gradient(90deg,var(--accent),transparent); }
+  .feat-card:hover { border-color:rgba(247,129,102,0.4); transform:translateY(-4px); }
+  .feat-icon { font-size:32px; margin-bottom:16px; }
+  .feat-title { font-size:17px; font-weight:800; margin-bottom:8px; }
+  .feat-desc { font-size:14px; color:var(--muted); line-height:1.6; }
+  .feat-tag { display:inline-block; margin-top:14px; padding:4px 12px; border-radius:6px; font-size:11px; font-weight:700; font-family:'Fira Code',monospace; background:var(--surface2); color:var(--accent2); }
+
+  /* ==================== HOW IT WORKS ==================== */
+  .steps-container { max-width:800px; margin:0 auto; }
+  .how-step { display:flex; gap:28px; margin-bottom:32px; align-items:flex-start; }
+  .how-num {
+    width:48px; height:48px; border-radius:14px; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+    font-size:20px; font-weight:900; font-family:'Fira Code',monospace;
+  }
+  .how-num.n1 { background:rgba(247,129,102,0.15); color:var(--accent); }
+  .how-num.n2 { background:rgba(121,192,255,0.15); color:var(--accent2); }
+  .how-num.n3 { background:rgba(86,211,100,0.15); color:var(--accent3); }
+  .how-num.n4 { background:rgba(210,168,255,0.15); color:var(--accent4); }
+  .how-content { flex:1; padding-top:6px; }
+  .how-title { font-size:18px; font-weight:800; margin-bottom:6px; }
+  .how-desc { font-size:14px; color:var(--muted); line-height:1.6; }
+  .code-chip {
+    display:inline-block; margin-top:10px;
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:8px; padding:8px 14px;
+    font-size:12px; font-family:'Fira Code',monospace; color:var(--accent3);
+  }
+
+  /* ==================== PRICING ==================== */
+  .pricing-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; max-width:900px; margin:0 auto; }
+  .price-card {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:20px; padding:32px; text-align:center;
+    transition:all 0.25s; position:relative;
+  }
+  .price-card.popular {
+    border-color:var(--accent); background:linear-gradient(135deg,rgba(247,129,102,0.06),rgba(247,129,102,0.02));
+  }
+  .popular-badge {
+    position:absolute; top:-12px; left:50%; transform:translateX(-50%);
+    background:var(--accent); color:#fff; font-size:11px; font-weight:800;
+    padding:4px 16px; border-radius:20px; letter-spacing:0.5px;
+  }
+  .plan-name { font-size:14px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:12px; }
+  .plan-price { font-size:40px; font-weight:900; letter-spacing:-1px; margin-bottom:4px; }
+  .plan-period { font-size:13px; color:var(--muted); margin-bottom:24px; }
+  .plan-features { list-style:none; margin-bottom:28px; text-align:left; }
+  .plan-features li { display:flex; align-items:center; gap:10px; font-size:14px; padding:7px 0; border-bottom:1px solid var(--border); }
+  .plan-features li:last-child { border-bottom:none; }
+  .check { color:var(--accent3); font-weight:700; }
+  .cross { color:var(--muted); }
+  .plan-btn {
+    width:100%; padding:12px; border-radius:10px; font-size:14px; font-weight:700;
+    cursor:pointer; transition:all 0.2s; font-family:'Outfit',sans-serif; border:none;
+  }
+  .plan-btn-outline { background:transparent; border:1px solid var(--border); color:var(--text); }
+  .plan-btn-outline:hover { border-color:var(--accent); color:var(--accent); }
+  .plan-btn-fill { background:var(--accent); color:#fff; }
+  .plan-btn-fill:hover { filter:brightness(1.1); }
+
+  /* ==================== DEMO ==================== */
+  .demo-area { max-width:900px; margin:0 auto; }
+  .demo-terminal {
+    background:#0d1117; border:1px solid var(--border);
+    border-radius:16px; overflow:hidden;
+    box-shadow:0 16px 48px rgba(0,0,0,0.4);
+    margin-bottom:24px;
+  }
+  .terminal-bar {
+    display:flex; align-items:center; gap:8px;
+    padding:12px 16px; background:var(--surface2); border-bottom:1px solid var(--border);
+  }
+  .t-dot { width:12px; height:12px; border-radius:50%; }
+  .t-title { font-size:12px; color:var(--muted); margin-left:6px; font-family:'Fira Code',monospace; }
+  .terminal-body { padding:24px; font-family:'Fira Code',monospace; font-size:13px; line-height:1.8; }
+  .t-cmd { color:var(--accent3); }
+  .t-comment { color:var(--muted); font-style:italic; }
+  .t-string { color:var(--accent2); }
+  .t-keyword { color:var(--accent4); }
+  .t-output { color:var(--text); }
+  .t-success { color:var(--accent3); font-weight:700; }
+  .t-url { color:var(--accent); text-decoration:underline; }
+  .t-prompt { color:var(--accent3); }
+
+  .demo-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  .demo-card {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:14px; padding:22px; cursor:pointer; transition:all 0.2s;
+  }
+  .demo-card:hover { border-color:var(--accent2); }
+  .demo-card-icon { font-size:28px; margin-bottom:12px; }
+  .demo-card-title { font-size:15px; font-weight:800; margin-bottom:6px; }
+  .demo-card-desc { font-size:13px; color:var(--muted); }
+  .demo-metric {
+    display:inline-block; margin-top:12px;
+    background:var(--surface2); border-radius:6px; padding:5px 12px;
+    font-size:12px; font-family:'Fira Code',monospace; color:var(--accent3);
+  }
+
+  /* ==================== CONTACT ==================== */
+  .contact-grid { display:grid; grid-template-columns:1fr 1fr; gap:40px; max-width:800px; margin:0 auto; }
+  .contact-info h3 { font-size:24px; font-weight:800; margin-bottom:12px; }
+  .contact-info p { color:var(--muted); line-height:1.7; margin-bottom:24px; font-size:15px; }
+  .contact-items { display:flex; flex-direction:column; gap:14px; }
+  .contact-item { display:flex; align-items:center; gap:12px; font-size:14px; }
+  .contact-icon { width:40px; height:40px; border-radius:10px; background:var(--surface2); display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0; }
+  .contact-form { display:flex; flex-direction:column; gap:14px; }
+  .cf-input {
+    background:var(--surface2); border:1px solid var(--border);
+    border-radius:10px; padding:12px 16px;
+    font-family:'Outfit',sans-serif; font-size:14px; color:var(--text); outline:none;
+    transition:border-color 0.2s;
+  }
+  .cf-input:focus { border-color:var(--accent); }
+  .cf-textarea { resize:vertical; min-height:100px; }
+  .cf-submit {
+    background:var(--accent); color:#fff; border:none;
+    border-radius:10px; padding:13px; font-size:14px; font-weight:700;
+    cursor:pointer; font-family:'Outfit',sans-serif; transition:all 0.2s;
+  }
+  .cf-submit:hover { filter:brightness(1.1); }
+
+  /* FOOTER */
+  footer {
+    background:var(--surface); border-top:1px solid var(--border);
+    padding:40px 48px; text-align:center;
+  }
+  .footer-logo { font-size:20px; font-weight:800; margin-bottom:8px; }
+  .footer-sub { font-size:13px; color:var(--muted); margin-bottom:20px; }
+  .footer-links { display:flex; gap:24px; justify-content:center; font-size:13px; color:var(--muted); }
+  .footer-links a { color:var(--muted); text-decoration:none; }
+  .footer-links a:hover { color:var(--text); }
+
+  /* Toast */
+  #t3 {
+    position:fixed; bottom:24px; right:24px; z-index:9999;
+    background:var(--surface); border:1px solid var(--accent3);
+    border-radius:12px; padding:14px 22px;
+    font-size:14px; font-weight:600;
+    transform:translateY(80px); opacity:0; transition:all 0.3s;
+    box-shadow:0 8px 32px rgba(86,211,100,0.2);
+  }
+  #t3.show { transform:translateY(0); opacity:1; }
+
+  /* typing animation */
+  .typing::after { content:'▌'; animation:blink 0.8s step-end infinite; }
+  @keyframes blink { 50%{opacity:0} }
+</style>
+</head>
+<body>
+
+<!-- NAVIGATION -->
+<nav>
+  <div class="nav-logo">
+    ☁️ CloudSite
+    <span class="aws-badge">AWS S3</span>
+  </div>
+  <div class="nav-links">
+    <button class="nav-link active" onclick="showSection('home',this)">Home</button>
+    <button class="nav-link" onclick="showSection('features',this)">Features</button>
+    <button class="nav-link" onclick="showSection('how',this)">How It Works</button>
+    <button class="nav-link" onclick="showSection('pricing',this)">Pricing</button>
+    <button class="nav-link" onclick="showSection('demo',this)">Demo</button>
+    <button class="nav-link" onclick="showSection('contact',this)">Contact</button>
+  </div>
+  <button class="nav-cta" onclick="showSection('pricing',document.querySelectorAll('.nav-link')[3])">Get Started →</button>
+</nav>
+
+<!-- HOME -->
+<section id="sec-home" class="active">
+  <div class="hero">
+    <div class="hero-bg"></div>
+    <div class="hero-content">
+      <div class="hero-tag">⚡ Powered by AWS Cloud Infrastructure</div>
+      <h1>Host Your Website<br>on <span>AWS S3</span><br>in Minutes</h1>
+      <p>Deploy fast, secure, globally distributed static websites using Amazon S3, CloudFront CDN, and Route 53 DNS — with 99.99% uptime guarantee.</p>
+      <div class="hero-btns">
+        <button class="btn-hero-primary" onclick="showSection('demo',document.querySelectorAll('.nav-link')[4])">
+          🚀 Launch Your Site
+        </button>
+        <button class="btn-hero-secondary" onclick="showSection('how',document.querySelectorAll('.nav-link')[2])">
+          Learn How It Works
+        </button>
+      </div>
+      <div class="hero-stats">
+        <div class="h-stat">
+          <div class="h-stat-val" style="color:var(--accent)">99.99%</div>
+          <div class="h-stat-label">Uptime SLA</div>
+        </div>
+        <div class="h-stat">
+          <div class="h-stat-val" style="color:var(--accent2)">< 50ms</div>
+          <div class="h-stat-label">Global Latency</div>
+        </div>
+        <div class="h-stat">
+          <div class="h-stat-val" style="color:var(--accent3)">310+</div>
+          <div class="h-stat-label">CDN Edge Nodes</div>
+        </div>
+        <div class="h-stat">
+          <div class="h-stat-val" style="color:var(--accent4)">₹0</div>
+          <div class="h-stat-label">First 5GB Free</div>
+        </div>
+      </div>
+    </div>
+    <div class="arch-area">
+      <div class="arch-box">
+        <div class="arch-titlebar">
+          <div class="win-dot" style="background:#ff5f57"></div>
+          <div class="win-dot" style="background:#febc2e"></div>
+          <div class="win-dot" style="background:#28c840"></div>
+          <span class="arch-title">aws-architecture.json</span>
+        </div>
+        <div class="arch-body">
+          <div class="arch-flow">
+            <div class="arch-step">
+              <div class="arch-icon">👤</div>
+              <div class="arch-info">
+                <div class="arch-name">User Request</div>
+                <div class="arch-desc">Browser → DNS Lookup</div>
+              </div>
+              <div class="arch-badge ab-blue">HTTPS</div>
+            </div>
+            <div class="arch-arrow">↓ Route 53 resolves domain</div>
+            <div class="arch-step">
+              <div class="arch-icon">🌐</div>
+              <div class="arch-info">
+                <div class="arch-name">AWS CloudFront CDN</div>
+                <div class="arch-desc">310+ edge locations worldwide</div>
+              </div>
+              <div class="arch-badge ab-orange">CDN</div>
+            </div>
+            <div class="arch-arrow">↓ Cache hit → serve instantly</div>
+            <div class="arch-step">
+              <div class="arch-icon">🪣</div>
+              <div class="arch-info">
+                <div class="arch-name">Amazon S3 Bucket</div>
+                <div class="arch-desc">Static files · 11 nines durability</div>
+              </div>
+              <div class="arch-badge ab-green">ORIGIN</div>
+            </div>
+            <div class="arch-arrow">↓ Files served with SSL</div>
+            <div class="arch-step">
+              <div class="arch-icon">🔒</div>
+              <div class="arch-info">
+                <div class="arch-name">AWS ACM SSL/TLS</div>
+                <div class="arch-desc">Free SSL certificates auto-renewed</div>
+              </div>
+              <div class="arch-badge ab-green">FREE SSL</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section id="sec-features">
+  <div class="page-section">
+    <div class="section-header">
+      <div class="section-label">Why CloudSite</div>
+      <div class="section-title">Everything You Need to Host</div>
+      <div class="section-sub">Enterprise-grade cloud infrastructure made simple for everyone</div>
+    </div>
+    <div class="features-grid">
+      <div class="feat-card">
+        <div class="feat-icon">⚡</div>
+        <div class="feat-title">Lightning Fast CDN</div>
+        <div class="feat-desc">Content delivered from 310+ AWS CloudFront edge locations worldwide. Sub-50ms response times for global users.</div>
+        <div class="feat-tag">aws:cloudfront</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">🔒</div>
+        <div class="feat-title">Free SSL/HTTPS</div>
+        <div class="feat-desc">AWS Certificate Manager provides free, auto-renewing SSL certificates. Your site is always secure.</div>
+        <div class="feat-tag">aws:acm</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">♾️</div>
+        <div class="feat-title">99.99% Uptime SLA</div>
+        <div class="feat-desc">Amazon S3 is designed for 99.999999999% (11 nines) durability and 99.99% availability SLA.</div>
+        <div class="feat-tag">aws:s3</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">💰</div>
+        <div class="feat-title">Pay-As-You-Go</div>
+        <div class="feat-desc">Only pay for storage and bandwidth used. Static sites cost as little as ₹50/month for most projects.</div>
+        <div class="feat-tag">aws:billing</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">🌍</div>
+        <div class="feat-title">Custom Domain + DNS</div>
+        <div class="feat-desc">Map your own domain using AWS Route 53. Full DNS management with health checks and routing policies.</div>
+        <div class="feat-tag">aws:route53</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">📊</div>
+        <div class="feat-title">Built-in Analytics</div>
+        <div class="feat-desc">CloudFront access logs, S3 request metrics, and AWS CloudWatch dashboards give deep traffic insights.</div>
+        <div class="feat-tag">aws:cloudwatch</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section id="sec-how">
+  <div class="page-section">
+    <div class="section-header">
+      <div class="section-label">Step by Step</div>
+      <div class="section-title">From Upload to Live in 5 Steps</div>
+      <div class="section-sub">Deploy your static site to AWS S3 in under 10 minutes</div>
+    </div>
+    <div class="steps-container">
+      <div class="how-step">
+        <div class="how-num n1">01</div>
+        <div class="how-content">
+          <div class="how-title">Create an S3 Bucket</div>
+          <div class="how-desc">Log in to AWS Console and create a new S3 bucket with the same name as your domain (e.g., mywebsite.com). Enable static website hosting under Properties.</div>
+          <div class="code-chip">aws s3 mb s3://mywebsite.com --region ap-south-1</div>
+        </div>
+      </div>
+      <div class="how-step">
+        <div class="how-num n2">02</div>
+        <div class="how-content">
+          <div class="how-title">Upload Your Files</div>
+          <div class="how-desc">Upload your HTML, CSS, JavaScript, and media files to the S3 bucket. Set index.html as the index document and error.html as the error document.</div>
+          <div class="code-chip">aws s3 sync ./build s3://mywebsite.com --acl public-read</div>
+        </div>
+      </div>
+      <div class="how-step">
+        <div class="how-num n3">03</div>
+        <div class="how-content">
+          <div class="how-title">Configure Bucket Policy</div>
+          <div class="how-desc">Set a bucket policy to make your files publicly readable. This allows CloudFront and users to access your website content.</div>
+          <div class="code-chip">{"Effect":"Allow","Principal":"*","Action":"s3:GetObject"}</div>
+        </div>
+      </div>
+      <div class="how-step">
+        <div class="how-num n1">04</div>
+        <div class="how-content">
+          <div class="how-title">Set Up CloudFront Distribution</div>
+          <div class="how-desc">Create a CloudFront distribution pointing to your S3 bucket. Enable HTTPS, set cache behaviors, and attach your ACM SSL certificate for your custom domain.</div>
+          <div class="code-chip">Origin: mywebsite.com.s3.amazonaws.com</div>
+        </div>
+      </div>
+      <div class="how-step">
+        <div class="how-num n2">05</div>
+        <div class="how-content">
+          <div class="how-title">Connect Your Domain via Route 53</div>
+          <div class="how-desc">Create an A record alias in Route 53 pointing to your CloudFront distribution. Your website is now live at your custom domain with full SSL and CDN!</div>
+          <div class="code-chip">🟢 Site live at https://mywebsite.com</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section id="sec-pricing">
+  <div class="page-section">
+    <div class="section-header">
+      <div class="section-label">Simple Pricing</div>
+      <div class="section-title">AWS Hosting Plans</div>
+      <div class="section-sub">Transparent, pay-as-you-go pricing based on real AWS costs</div>
+    </div>
+    <div class="pricing-grid">
+      <div class="price-card">
+        <div class="plan-name">Starter</div>
+        <div class="plan-price">₹0</div>
+        <div class="plan-period">/ month (Free Tier)</div>
+        <ul class="plan-features">
+          <li><span class="check">✓</span> 5GB S3 Storage</li>
+          <li><span class="check">✓</span> 15GB Data Transfer</li>
+          <li><span class="check">✓</span> Static Website Hosting</li>
+          <li><span class="check">✓</span> Free SSL (ACM)</li>
+          <li><span class="cross">—</span> Custom Domain</li>
+          <li><span class="cross">—</span> CloudFront CDN</li>
+        </ul>
+        <button class="plan-btn plan-btn-outline" onclick="toast3('🚀 Starting Free Tier setup...')">Start Free</button>
+      </div>
+      <div class="price-card popular">
+        <div class="popular-badge">⭐ MOST POPULAR</div>
+        <div class="plan-name">Pro</div>
+        <div class="plan-price">₹299</div>
+        <div class="plan-period">/ month (estimated)</div>
+        <ul class="plan-features">
+          <li><span class="check">✓</span> 50GB S3 Storage</li>
+          <li><span class="check">✓</span> 150GB CloudFront Transfer</li>
+          <li><span class="check">✓</span> CloudFront CDN (310+ PoPs)</li>
+          <li><span class="check">✓</span> Custom Domain (Route 53)</li>
+          <li><span class="check">✓</span> Free SSL Auto-Renewal</li>
+          <li><span class="check">✓</span> CloudWatch Monitoring</li>
+        </ul>
+        <button class="plan-btn plan-btn-fill" onclick="toast3('⚙️ Setting up Pro plan on AWS...')">Get Started</button>
+      </div>
+      <div class="price-card">
+        <div class="plan-name">Enterprise</div>
+        <div class="plan-price">₹999</div>
+        <div class="plan-period">/ month (estimated)</div>
+        <ul class="plan-features">
+          <li><span class="check">✓</span> Unlimited S3 Storage</li>
+          <li><span class="check">✓</span> Unlimited CDN Transfer</li>
+          <li><span class="check">✓</span> Multi-region Replication</li>
+          <li><span class="check">✓</span> WAF Protection</li>
+          <li><span class="check">✓</span> DDoS Shield Advanced</li>
+          <li><span class="check">✓</span> 24/7 AWS Support</li>
+        </ul>
+        <button class="plan-btn plan-btn-outline" onclick="toast3('📞 Connecting to AWS Enterprise support...')">Contact Sales</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- DEMO -->
+<section id="sec-demo">
+  <div class="page-section">
+    <div class="section-header">
+      <div class="section-label">Live Demo</div>
+      <div class="section-title">AWS CLI Deployment Walkthrough</div>
+      <div class="section-sub">See how a site is deployed to AWS S3 in real time</div>
+    </div>
+    <div class="demo-area">
+      <div class="demo-terminal">
+        <div class="terminal-bar">
+          <div class="t-dot" style="background:#ff5f57"></div>
+          <div class="t-dot" style="background:#febc2e"></div>
+          <div class="t-dot" style="background:#28c840"></div>
+          <span class="t-title">Terminal — AWS S3 Static Site Deployment</span>
+        </div>
+        <div class="terminal-body">
+          <div><span class="t-comment"># Step 1: Configure AWS credentials</span></div>
+          <div><span class="t-prompt">$</span> <span class="t-cmd">aws configure</span></div>
+          <div><span class="t-output">AWS Access Key ID: ****ABCD1234</span></div>
+          <div><span class="t-output">AWS Secret Access Key: ****XYZ9876</span></div>
+          <div><span class="t-output">Default region name: ap-south-1</span></div>
+          <br>
+          <div><span class="t-comment"># Step 2: Create S3 bucket with website hosting</span></div>
+          <div><span class="t-prompt">$</span> <span class="t-cmd">aws s3 mb s3://mystaticsite.com --region ap-south-1</span></div>
+          <div><span class="t-success">✓ make_bucket: mystaticsite.com</span></div>
+          <br>
+          <div><span class="t-prompt">$</span> <span class="t-cmd">aws s3 website s3://mystaticsite.com \</span></div>
+          <div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="t-keyword">--index-document</span> <span class="t-string">index.html</span> <span class="t-keyword">--error-document</span> <span class="t-string">error.html</span></div>
+          <div><span class="t-success">✓ Website configuration applied</span></div>
+          <br>
+          <div><span class="t-comment"># Step 3: Upload all files with public-read ACL</span></div>
+          <div><span class="t-prompt">$</span> <span class="t-cmd">aws s3 sync ./dist s3://mystaticsite.com --acl public-read</span></div>
+          <div><span class="t-output">upload: dist/index.html → s3://mystaticsite.com/index.html</span></div>
+          <div><span class="t-output">upload: dist/styles.css → s3://mystaticsite.com/styles.css</span></div>
+          <div><span class="t-output">upload: dist/app.js → s3://mystaticsite.com/app.js</span></div>
+          <div><span class="t-output">upload: dist/images/ → s3://mystaticsite.com/images/ (12 files)</span></div>
+          <br>
+          <div><span class="t-comment"># Step 4: Create CloudFront distribution</span></div>
+          <div><span class="t-prompt">$</span> <span class="t-cmd">aws cloudfront create-distribution \</span></div>
+          <div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="t-keyword">--origin-domain-name</span> <span class="t-string">mystaticsite.com.s3.ap-south-1.amazonaws.com</span></div>
+          <div><span class="t-success">✓ Distribution created: d1abc2defg3hij.cloudfront.net</span></div>
+          <div><span class="t-success">✓ SSL certificate issued by ACM</span></div>
+          <br>
+          <div><span class="t-success">🎉 Deployment complete!</span></div>
+          <div>🌐 Live URL: <span class="t-url">https://mystaticsite.com</span></div>
+          <div class="t-comment">⚡ Global CDN active · SSL ✓ · 99.99% uptime guaranteed</div>
+        </div>
+      </div>
+      <div class="demo-grid">
+        <div class="demo-card" onclick="toast3('📊 Fetching S3 metrics from CloudWatch...')">
+          <div class="demo-card-icon">🪣</div>
+          <div class="demo-card-title">S3 Bucket Status</div>
+          <div class="demo-card-desc">15 files · 2.4MB total · ap-south-1</div>
+          <div class="demo-metric">99.999% durability</div>
+        </div>
+        <div class="demo-card" onclick="toast3('🌐 CloudFront distribution details loaded!')">
+          <div class="demo-card-icon">🌐</div>
+          <div class="demo-card-title">CloudFront CDN</div>
+          <div class="demo-card-desc">Deployed to 310+ edge locations</div>
+          <div class="demo-metric">~28ms avg latency</div>
+        </div>
+        <div class="demo-card" onclick="toast3('🔒 SSL certificate valid until 2027!')">
+          <div class="demo-card-icon">🔒</div>
+          <div class="demo-card-title">SSL Certificate</div>
+          <div class="demo-card-desc">ACM · Auto-renewing · HTTPS enforced</div>
+          <div class="demo-metric">TLS 1.3 active</div>
+        </div>
+        <div class="demo-card" onclick="toast3('📈 CloudWatch dashboard opened!')">
+          <div class="demo-card-icon">📈</div>
+          <div class="demo-card-title">Traffic Analytics</div>
+          <div class="demo-card-desc">1,240 requests today · 98.7% cache hit</div>
+          <div class="demo-metric">↑ 24% this week</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CONTACT -->
+<section id="sec-contact">
+  <div class="page-section">
+    <div class="section-header">
+      <div class="section-label">Get In Touch</div>
+      <div class="section-title">Start Your Cloud Journey</div>
+      <div class="section-sub">Have questions about AWS hosting? We're here to help.</div>
+    </div>
+    <div class="contact-grid">
+      <div class="contact-info">
+        <h3>Let's Build Something Amazing</h3>
+        <p>From a simple portfolio site to a high-traffic application — AWS S3 scales to meet your needs with industry-leading reliability and security.</p>
+        <div class="contact-items">
+          <div class="contact-item"><div class="contact-icon">📧</div><span>support@cloudsite.aws</span></div>
+          <div class="contact-item"><div class="contact-icon">📞</div><span>+91 1800-XXX-XXXX (Toll Free)</span></div>
+          <div class="contact-item"><div class="contact-icon">📍</div><span>AWS India — Mumbai (ap-south-1)</span></div>
+          <div class="contact-item"><div class="contact-icon">⏰</div><span>24/7 Cloud Support Available</span></div>
+        </div>
+      </div>
+      <div class="contact-form">
+        <input class="cf-input" placeholder="Your Name">
+        <input class="cf-input" placeholder="Email Address">
+        <input class="cf-input" placeholder="Website URL (if any)">
+        <textarea class="cf-input cf-textarea" placeholder="Tell us about your project..."></textarea>
+        <button class="cf-submit" onclick="toast3('✅ Message sent! Our team will respond within 24 hours.')">Send Message ☁️</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-logo">☁️ CloudSite</div>
+  <div class="footer-sub">Static website hosting powered by Amazon Web Services · Pinnacle Labs Cloud Computing Task 3</div>
+  <div class="footer-links">
+    <a href="#">AWS Console</a>
+    <a href="#">Documentation</a>
+    <a href="#">Pricing</a>
+    <a href="#">Support</a>
+    <a href="#">Status</a>
+  </div>
+</footer>
+
+<div id="t3"></div>
+
+<script>
+function showSection(name, btn) {
+  document.querySelectorAll('section').forEach(s=>s.classList.remove('active'));
+  document.getElementById('sec-'+name).classList.add('active');
+  document.querySelectorAll('.nav-link').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function toast3(msg) {
+  const t = document.getElementById('t3');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 3000);
+}
+
+// S-tab toggling for hero
+document.querySelectorAll('.s-tab')?.forEach(t=>t.onclick=function(){
+  document.querySelectorAll('.s-tab').forEach(x=>x.classList.remove('active'));
+  this.classList.add('active');
+});
+</script>
+</body>
+</html>
